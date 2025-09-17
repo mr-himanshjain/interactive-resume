@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <title>Himanshu's Interactive Resume</title>
+    <style>
+      body {
+        margin: 0;
+        font-family: Arial, sans-serif;
+        background: #87ceeb;
+        overflow-x: hidden;
+      }
+
+      #game {
+        position: relative;
+        width: 100vw;
+        height: 400px;
+        background: linear-gradient(
+          #87ceeb 70%,
+          #228b22 70%
+        ); /* sky + ground */
+        overflow: hidden;
+      }
+
+      #player {
+        position: absolute;
+        left: 20px;
+        bottom: 50px;
+        width: 50px;
+        height: 50px;
+        background: red;
+        border-radius: 10px;
+        transition: height 0.2s;
+      }
+
+      .flower {
+        position: absolute;
+        bottom: 50px;
+        width: 40px;
+        height: 40px;
+        background: yellow;
+        border-radius: 50%;
+        border: 2px solid #333;
+      }
+
+      #popup {
+        margin: 20px;
+        padding: 15px;
+        background: white;
+        border: 2px solid black;
+        border-radius: 8px;
+        max-width: 400px;
+        display: none;
+      }
+    </style>
+  </head>
+  <body>
+    <h1 style="text-align: center">🌸 Himanshu Jain – Interactive Resume 🌸</h1>
+
+    <div id="game">
+      <div id="player"></div>
+      <div class="flower" data-section="about" style="left: 200px"></div>
+      <div class="flower" data-section="skills" style="left: 400px"></div>
+      <div class="flower" data-section="projects" style="left: 600px"></div>
+      <div class="flower" data-section="contact" style="left: 800px"></div>
+    </div>
+
+    <div id="popup"></div>
+    <script>
+      const player = document.getElementById("player");
+      let keys = {};
+      let velocityY = 0; // for jumping
+      let gravity = 1;
+      let isJumping = false;
+
+      document.addEventListener("keydown", (e) => {
+        keys[e.key] = true;
+
+        // crouch on ↓
+        if (e.key === "ArrowDown") {
+          player.style.height = "30px";
+        }
+      });
+
+      document.addEventListener("keyup", (e) => {
+        keys[e.key] = false;
+
+        // reset crouch
+        if (e.key === "ArrowDown") {
+          player.style.height = "50px";
+        }
+      });
+
+      function gameLoop() {
+        let currentLeft = parseInt(getComputedStyle(player).left) || 0;
+        let currentBottom = parseInt(getComputedStyle(player).bottom) || 50;
+
+        // move right
+        if (keys["ArrowRight"]) {
+          player.style.left = currentLeft + 5 + "px";
+        }
+
+        // move left
+        if (keys["ArrowLeft"]) {
+          player.style.left = currentLeft - 5 + "px";
+        }
+
+        // jump
+        if (keys["ArrowUp"] && !isJumping) {
+          velocityY = 15;
+          isJumping = true;
+        }
+
+        // apply gravity
+        if (isJumping) {
+          player.style.bottom = currentBottom + velocityY + "px";
+          velocityY -= gravity;
+
+          // ground check
+          if (parseInt(player.style.bottom) <= 50) {
+            player.style.bottom = "50px";
+            isJumping = false;
+            velocityY = 0;
+          }
+        }
+
+        checkCollision();
+        requestAnimationFrame(gameLoop);
+      }
+
+      // collision detection
+      function checkCollision() {
+        const flowers = document.querySelectorAll(".flower");
+        const playerRect = player.getBoundingClientRect();
+        let isColliding = false; // track if player hits any flower
+
+        flowers.forEach((flower) => {
+          const rect = flower.getBoundingClientRect();
+          if (
+            playerRect.right > rect.left &&
+            playerRect.left < rect.right &&
+            playerRect.bottom > rect.top &&
+            playerRect.top < rect.bottom
+          ) {
+            showPopup(flower.dataset.section);
+            isColliding = true;
+          }
+        });
+
+        // if not touching any flower, hide popup
+        if (!isColliding) {
+          hidePopup();
+        }
+      }
+
+      // show resume popup
+      function showPopup(section) {
+        const popup = document.getElementById("popup");
+        let content = "";
+
+        switch (section) {
+          case "about":
+            content =
+              "<h2>About Me</h2><p>Hi, I'm Himanshu Jain, a full-stack developer passionate about PHP, React, and 3D web.</p>";
+            break;
+          case "skills":
+            content =
+              "<h2>Skills</h2><ul><li>PHP / CakePHP</li><li>React.js</li><li>Three.js (3D + AR)</li><li>MySQL</li></ul>";
+            break;
+          case "projects":
+            content =
+              "<h2>Projects</h2><p>💻 TotalKart eCommerce<br>🛠️ CRM Systems<br>🎨 3D Model Tool with AR</p>";
+            break;
+          case "contact":
+            content =
+              "<h2>Contact</h2><p>Email: himanshu@example.com<br>LinkedIn: /himanshujain</p>";
+            break;
+        }
+
+        popup.innerHTML = content;
+        popup.style.display = "block";
+      }
+
+      // hide resume popup
+      function hidePopup() {
+        const popup = document.getElementById("popup");
+        popup.style.display = "none";
+      }
+      // start loop
+      gameLoop();
+    </script>
+  </body>
+</html>

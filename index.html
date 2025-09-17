@@ -2,193 +2,261 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <title>Himanshu's Interactive Resume</title>
+    <title>Himanshu's Interactive Resume (Phaser)</title>
+    <script src="https://cdn.jsdelivr.net/npm/phaser@3.60.0/dist/phaser.js"></script>
     <style>
       body {
         margin: 0;
-        font-family: Arial, sans-serif;
-        background: #87ceeb;
-        overflow-x: hidden;
-      }
-
-      #game {
-        position: relative;
-        width: 100vw;
-        height: 400px;
-        background: linear-gradient(
-          #87ceeb 70%,
-          #228b22 70%
-        ); /* sky + ground */
         overflow: hidden;
-      }
-
-      #player {
-        position: absolute;
-        left: 20px;
-        bottom: 50px;
-        width: 50px;
-        height: 50px;
-        background: red;
-        border-radius: 10px;
-        transition: height 0.2s;
-      }
-
-      .flower {
-        position: absolute;
-        bottom: 50px;
-        width: 40px;
-        height: 40px;
-        background: yellow;
-        border-radius: 50%;
-        border: 2px solid #333;
-      }
-
-      #popup {
-        margin: 20px;
-        padding: 15px;
-        background: white;
-        border: 2px solid black;
-        border-radius: 8px;
-        max-width: 400px;
-        display: none;
+        font-family: Arial, sans-serif;
       }
     </style>
   </head>
   <body>
-    <h1 style="text-align: center">🌸 Himanshu Jain – Interactive Resume 🌸</h1>
-
-    <div id="game">
-      <div id="player"></div>
-      <div class="flower" data-section="about" style="left: 200px"></div>
-      <div class="flower" data-section="skills" style="left: 400px"></div>
-      <div class="flower" data-section="projects" style="left: 600px"></div>
-      <div class="flower" data-section="contact" style="left: 800px"></div>
-    </div>
-
-    <div id="popup"></div>
-
     <script>
-      const player = document.getElementById("player");
-      let keys = {};
-      let velocityY = 0; // for jumping
-      let gravity = 1;
-      let isJumping = false;
-
-      document.addEventListener("keydown", (e) => {
-        keys[e.key] = true;
-
-        // crouch on ↓
-        if (e.key === "ArrowDown") {
-          player.style.height = "30px";
-        }
-      });
-
-      document.addEventListener("keyup", (e) => {
-        keys[e.key] = false;
-
-        // reset crouch
-        if (e.key === "ArrowDown") {
-          player.style.height = "50px";
-        }
-      });
-
-      function gameLoop() {
-        let currentLeft = parseInt(getComputedStyle(player).left) || 0;
-        let currentBottom = parseInt(getComputedStyle(player).bottom) || 50;
-
-        // move right
-        if (keys["ArrowRight"]) {
-          player.style.left = currentLeft + 5 + "px";
+      class ResumeGame extends Phaser.Scene {
+        constructor() {
+          super("ResumeGame");
         }
 
-        // move left
-        if (keys["ArrowLeft"]) {
-          player.style.left = currentLeft - 5 + "px";
+        preload() {
+          this.load.spritesheet("mario", "assets/mario.png", {
+            frameWidth: 29,
+            frameHeight: 16,
+          });
+
+          this.load.spritesheet("items", "assets/flower.gif", {
+            frameWidth: 16,
+            frameHeight: 16,
+          });
+
+          this.load.spritesheet("tiles", "assets/ground.png", {
+            frameWidth: 16, // width of each tile in the sheet
+            frameHeight: 16, // height of each tile
+          });
         }
 
-        // jump
-        if (keys["ArrowUp"] && !isJumping) {
-          velocityY = 15;
-          isJumping = true;
+        create() {
+          const screenWidth = this.scale.width;
+          const screenHeight = this.scale.height;
+
+          // Ground Setup
+          const groundHeight = 200;
+          const groundY = screenHeight - groundHeight / 2;
+          const groundYth = groundY - groundHeight / 2.4;
+
+          // Ground tiles using staticGroup
+          this.groundGroup = this.physics.add.staticGroup();
+          for (let x = 0; x < this.sys.game.config.width; x += 33) {
+            this.groundGroup
+              .create(x, groundYth, "tiles", 0) // frame 0 = ground tile
+              .setScale(2)
+              .refreshBody();
+          }
+
+          // Mario Setup
+          const marioScale = 4;
+          const marioHeight = 29 * marioScale;
+          const marioY = groundYth - marioHeight / 2;
+
+          this.player = this.physics.add
+            .sprite(100, marioY, "mario", 7)
+            .setScale(marioScale);
+
+          this.player.setCollideWorldBounds(true);
+          this.player.body.setGravityY(700);
+
+          // ✅ Collider with ALL ground tiles
+          this.physics.add.collider(this.player, this.groundGroup);
+
+          // Mario Animations
+          this.anims.create({
+            key: "walk",
+            frames: this.anims.generateFrameNumbers("mario", {
+              start: 7,
+              end: 9,
+            }),
+            frameRate: 10,
+            repeat: -1,
+          });
+
+          this.cursors = this.input.keyboard.createCursorKeys();
+
+          // Info Box (Full width at top, transparent background)
+          this.infoBox = this.add.text(screenWidth / 2, 40, "", {
+            fontSize: "28px",
+            fill: "#ffffff", // white text
+            stroke: "#000000", // black border
+            strokeThickness: 4,
+            align: "center",
+            wordWrap: { width: screenWidth - 80 },
+          });
+          this.infoBox.setOrigin(0.5, 0); // center horizontally
+          this.infoBox.setDepth(1);
+          this.infoBox.setVisible(false);
+
+          // Flowers
+          const flowerScale = 3;
+          const flowerHeight = 16 * flowerScale;
+          const flowerY = groundYth - flowerHeight / 1.2;
+
+          this.flowers = this.physics.add.staticGroup();
+
+          this.sections = [
+            { x: 400, section: "about" },
+            { x: 800, section: "skills" },
+            { x: 1200, section: "projects" },
+            { x: 1600, section: "contact" },
+          ];
+
+          this.sections.forEach((s) => {
+            const flower = this.flowers
+              .create(s.x, flowerY, "items")
+              .setScale(flowerScale)
+              .refreshBody();
+            flower.section = s.section;
+          });
+
+          this.physics.add.overlap(
+            this.player,
+            this.flowers,
+            (player, flower) => {
+              this.showPopup(flower.section);
+            }
+          );
+          this.otherGround();
         }
 
-        // apply gravity
-        if (isJumping) {
-          player.style.bottom = currentBottom + velocityY + "px";
-          velocityY -= gravity;
+        update() {
+          const speed = 200;
+          this.player.body.setVelocityX(0);
 
-          // ground check
-          if (parseInt(player.style.bottom) <= 50) {
-            player.style.bottom = "50px";
-            isJumping = false;
-            velocityY = 0;
+          if (this.cursors.left.isDown) {
+            this.player.body.setVelocityX(-speed);
+            this.player.anims.play("walk", true);
+            this.player.setFlipX(true);
+          } else if (this.cursors.right.isDown) {
+            this.player.body.setVelocityX(speed);
+            this.player.anims.play("walk", true);
+            this.player.setFlipX(false);
+          } else {
+            this.player.anims.stop();
+            this.player.setFrame(7);
+          }
+
+          if (this.cursors.up.isDown && this.player.body.blocked.down) {
+            this.player.body.setVelocityY(-400);
+          }
+
+          // Hide popup unless triggered
+          if (!this.popupTriggered) {
+            this.infoBox.setVisible(false);
+          }
+          this.popupTriggered = false;
+        }
+
+        showPopup(section) {
+          this.popupTriggered = true;
+          let content = "";
+
+          switch (section) {
+            case "about":
+              content =
+                "👋 Hi, I'm Himanshu Jain\nFull-stack dev (PHP, React, 3D Web)";
+              break;
+            case "skills":
+              content = "💡 Skills:\nPHP, CakePHP\nReact.js, Three.js\nMySQL";
+              break;
+            case "projects":
+              content =
+                "🚀 Projects:\nTotalKart eCommerce\nCRM Systems\n3D Tool + AR";
+              break;
+            case "contact":
+              content =
+                "📫 Contact:\nEmail: himanshu@example.com\nLinkedIn: /himanshujain";
+              break;
+          }
+
+          this.infoBox.setText(content);
+          this.infoBox.setVisible(true);
+        }
+        otherGround() {
+          const screenHeight = this.scale.height;
+          const groundHeight = 200;
+          let groundY = screenHeight - groundHeight / 2;
+          let groundYth = groundY - groundHeight / 3.9;
+
+          // Ground tiles using staticGroup
+          this.groundGroup = this.physics.add.staticGroup();
+          for (let x = 0; x < this.sys.game.config.width; x += 33) {
+            this.groundGroup
+              .create(x, groundYth, "tiles", 0) // frame 0 = ground tile
+              .setScale(2)
+              .refreshBody();
+          }
+          groundYth = groundY - groundHeight / 10;
+          for (let x = 0; x < this.sys.game.config.width; x += 33) {
+            this.groundGroup
+              .create(x, groundYth, "tiles", 0) // frame 0 = ground tile
+              .setScale(2)
+              .refreshBody();
+          }
+          groundY = screenHeight - groundHeight / 2.9;
+          groundYth = groundY - groundHeight / 10;
+          for (let x = 0; x < this.sys.game.config.width; x += 33) {
+            this.groundGroup
+              .create(x, groundYth, "tiles", 0) // frame 0 = ground tile
+              .setScale(2)
+              .refreshBody();
+          }
+          groundY = screenHeight - groundHeight / 5.4;
+          groundYth = groundY - groundHeight / 10;
+          for (let x = 0; x < this.sys.game.config.width; x += 33) {
+            this.groundGroup
+              .create(x, groundYth, "tiles", 0) // frame 0 = ground tile
+              .setScale(2)
+              .refreshBody();
+          }
+          groundY = screenHeight - groundHeight / 20;
+          groundYth = groundY - groundHeight / 14;
+          for (let x = 0; x < this.sys.game.config.width; x += 33) {
+            this.groundGroup
+              .create(x, groundYth, "tiles", 0) // frame 0 = ground tile
+              .setScale(2)
+              .refreshBody();
+          }
+          groundY = screenHeight - groundHeight / 30;
+          groundYth = groundY - groundHeight / 30;
+          for (let x = 0; x < this.sys.game.config.width; x += 33) {
+            this.groundGroup
+              .create(x, groundYth, "tiles", 0) // frame 0 = ground tile
+              .setScale(2)
+              .refreshBody();
           }
         }
-
-        checkCollision();
-        requestAnimationFrame(gameLoop);
       }
 
-      // collision detection
-      function checkCollision() {
-        const flowers = document.querySelectorAll(".flower");
-        const playerRect = player.getBoundingClientRect();
-        let isColliding = false; // track if player hits any flower
+      // Game config
+      const config = {
+        type: Phaser.AUTO,
+        width: window.innerWidth,
+        height: window.innerHeight,
+        backgroundColor: "#87ceeb",
+        physics: {
+          default: "arcade",
+          arcade: {
+            gravity: { y: 0 }, // Custom gravity per object
+          },
+        },
+        scene: ResumeGame,
+      };
 
-        flowers.forEach((flower) => {
-          const rect = flower.getBoundingClientRect();
-          if (
-            playerRect.right > rect.left &&
-            playerRect.left < rect.right &&
-            playerRect.bottom > rect.top &&
-            playerRect.top < rect.bottom
-          ) {
-            showPopup(flower.dataset.section);
-            isColliding = true;
-          }
-        });
+      const game = new Phaser.Game(config);
 
-        // if not touching any flower, hide popup
-        if (!isColliding) {
-          hidePopup();
-        }
-      }
-
-      // show resume popup
-      function showPopup(section) {
-        const popup = document.getElementById("popup");
-        let content = "";
-
-        switch (section) {
-          case "about":
-            content =
-              "<h2>About Me</h2><p>Hi, I'm Himanshu Jain, a full-stack developer passionate about PHP, React, and 3D web.</p>";
-            break;
-          case "skills":
-            content =
-              "<h2>Skills</h2><ul><li>PHP / CakePHP</li><li>React.js</li><li>Three.js (3D + AR)</li><li>MySQL</li></ul>";
-            break;
-          case "projects":
-            content =
-              "<h2>Projects</h2><p>💻 TotalKart eCommerce<br>🛠️ CRM Systems<br>🎨 3D Model Tool with AR</p>";
-            break;
-          case "contact":
-            content =
-              "<h2>Contact</h2><p>Email: himanshu@example.com<br>LinkedIn: /himanshujain</p>";
-            break;
-        }
-
-        popup.innerHTML = content;
-        popup.style.display = "block";
-      }
-
-      // hide resume popup
-      function hidePopup() {
-        const popup = document.getElementById("popup");
-        popup.style.display = "none";
-      }
-      // start loop
-      gameLoop();
+      // Resize support
+      window.addEventListener("resize", () => {
+        game.scale.resize(window.innerWidth, window.innerHeight);
+      });
     </script>
   </body>
 </html>
