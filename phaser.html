@@ -1,0 +1,268 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <title>Himanshu's Interactive Resume (Phaser)</title>
+    <script src="https://cdn.jsdelivr.net/npm/phaser@3.60.0/dist/phaser.js"></script>
+    <style>
+      body {
+        margin: 0;
+        overflow: hidden;
+        font-family: Arial, sans-serif;
+      }
+    </style>
+  </head>
+  <body>
+    <script>
+      class ResumeGame extends Phaser.Scene {
+        constructor() {
+          super("ResumeGame");
+        }
+
+        preload() {
+          this.load.spritesheet("mario", "assets/mario.png", {
+            frameWidth: 29,
+            frameHeight: 16,
+          });
+
+          this.load.spritesheet("items", "assets/flower.gif", {
+            frameWidth: 16,
+            frameHeight: 16,
+          });
+
+          this.load.spritesheet("tiles", "assets/ground.png", {
+            frameWidth: 16, // width of each tile in the sheet
+            frameHeight: 16, // height of each tile
+          });
+        }
+
+        create() {
+          const screenWidth = this.scale.width;
+          const screenHeight = this.scale.height;
+
+          // Ground Setup
+          const groundHeight = 200;
+          const groundY = screenHeight - groundHeight / 2;
+          const groundYth = groundY - groundHeight / 2.4;
+
+          // Ground tiles using staticGroup
+          this.groundGroup = this.physics.add.staticGroup();
+          for (let x = 0; x < this.sys.game.config.width; x += 33) {
+            this.groundGroup
+              .create(x, groundYth, "tiles", 0) // frame 0 = ground tile
+              .setScale(2)
+              .refreshBody();
+          }
+
+          // Mario Setup
+          const marioScale = 4;
+          const marioHeight = 29 * marioScale;
+          const marioY = groundYth - marioHeight / 2;
+
+          this.player = this.physics.add
+            .sprite(100, marioY, "mario", 7)
+            .setScale(marioScale);
+
+          this.player.setCollideWorldBounds(true);
+          this.player.body.setGravityY(700);
+
+          // ✅ Collider with ALL ground tiles
+          this.physics.add.collider(this.player, this.groundGroup);
+
+          // Mario Animations
+          this.anims.create({
+            key: "walk",
+            frames: this.anims.generateFrameNumbers("mario", {
+              start: 7,
+              end: 9,
+            }),
+            frameRate: 10,
+            repeat: -1,
+          });
+
+          this.cursors = this.input.keyboard.createCursorKeys();
+
+          // Info Box (Full width at top, transparent background)
+          this.infoBox = this.add.text(screenWidth / 2, 40, "", {
+            fontSize: "28px",
+            fill: "#ffffff", // white text
+            stroke: "#000000", // black border
+            strokeThickness: 4,
+            align: "center",
+            wordWrap: { width: screenWidth - 80 },
+          });
+          this.infoBox.setOrigin(0.5, 0); // center horizontally
+          this.infoBox.setDepth(1);
+          this.infoBox.setVisible(false);
+
+          // Flowers
+          const flowerScale = 3;
+          const flowerHeight = 16 * flowerScale;
+          const flowerY = groundYth - flowerHeight / 1.2;
+
+          this.flowers = this.physics.add.staticGroup();
+
+          this.sections = [
+            { x: 400, section: "about" },
+            { x: 800, section: "skills" },
+            { x: 1200, section: "projects" },
+            { x: 1600, section: "contact" },
+          ];
+
+          this.sections.forEach((s) => {
+            const flower = this.flowers
+              .create(s.x, flowerY, "items")
+              .setScale(flowerScale)
+              .refreshBody();
+            flower.section = s.section;
+          });
+
+          this.physics.add.overlap(
+            this.player,
+            this.flowers,
+            (player, flower) => {
+              this.showPopup(flower.section);
+            }
+          );
+          this.otherGround();
+        }
+
+        update() {
+          const speed = 200;
+          this.player.body.setVelocityX(0);
+
+          if (this.cursors.left.isDown) {
+            this.player.body.setVelocityX(-speed);
+            this.player.anims.play("walk", true);
+            this.player.setFlipX(true);
+          } else if (this.cursors.right.isDown) {
+            this.player.body.setVelocityX(speed);
+            this.player.anims.play("walk", true);
+            this.player.setFlipX(false);
+          } else {
+            this.player.anims.stop();
+            this.player.setFrame(7);
+          }
+
+          if (this.cursors.up.isDown && this.player.body.blocked.down) {
+            this.player.body.setVelocityY(-400);
+          }
+
+          // Hide popup unless triggered
+          if (!this.popupTriggered) {
+            this.infoBox.setVisible(false);
+          }
+          this.popupTriggered = false;
+        }
+
+        showPopup(section) {
+          this.popupTriggered = true;
+          let content = "";
+
+          switch (section) {
+            case "about":
+              content =
+                // "👋 Hi, I'm Himanshu Jain\nFull-stack dev (PHP, React, 3D Web)";
+                `Spike is an admin dashboard template with a minimal and intuitive design. It is a free template with a captivating layout. The meticulous design is built using Bootstrap 5, HTML5, and CSS3. The mobile first design includes several responsive UIs such as charts, product cards, side navigation bar, buttons, form UI, call-to-action buttons, icons, authentication pages, and more for easy data management. Besides, the template flawlessly provides complete responsiveness on small to large screens. 
+
+ 
+
+Free Responsive Bootstrap 5 Dashboard Template 
+Moreover, Spike has a multipage design with optimized page speed. So, it loads faster with reduced bounce rates. The developer-friendly theme ensures smooth customization with a clean codebase. Additionally, it is a user-friendly theme with a captivating outlook to enhance user experience on the site. The multipurpose theme has fewer cross-browser bugs. Hence, it runs across all available browsers without hassle. Furthermore, it is a search engine optimized theme that helps to get a higher ranking on`;
+              break;
+            case "skills":
+              content = "💡 Skills:\nPHP, CakePHP\nReact.js, Three.js\nMySQL";
+              break;
+            case "projects":
+              content =
+                "🚀 Projects:\nTotalKart eCommerce\nCRM Systems\n3D Tool + AR";
+              break;
+            case "contact":
+              content =
+                "📫 Contact:\nEmail: himanshu@example.com\nLinkedIn: /himanshujain";
+              break;
+          }
+
+          this.infoBox.setText(content);
+          this.infoBox.setVisible(true);
+        }
+        otherGround() {
+          const screenHeight = this.scale.height;
+          const groundHeight = 200;
+          let groundY = screenHeight - groundHeight / 2;
+          let groundYth = groundY - groundHeight / 3.9;
+
+          // Ground tiles using staticGroup
+          this.groundGroup = this.physics.add.staticGroup();
+          for (let x = 0; x < this.sys.game.config.width; x += 33) {
+            this.groundGroup
+              .create(x, groundYth, "tiles", 0) // frame 0 = ground tile
+              .setScale(2)
+              .refreshBody();
+          }
+          groundYth = groundY - groundHeight / 10;
+          for (let x = 0; x < this.sys.game.config.width; x += 33) {
+            this.groundGroup
+              .create(x, groundYth, "tiles", 0) // frame 0 = ground tile
+              .setScale(2)
+              .refreshBody();
+          }
+          groundY = screenHeight - groundHeight / 2.9;
+          groundYth = groundY - groundHeight / 10;
+          for (let x = 0; x < this.sys.game.config.width; x += 33) {
+            this.groundGroup
+              .create(x, groundYth, "tiles", 0) // frame 0 = ground tile
+              .setScale(2)
+              .refreshBody();
+          }
+          groundY = screenHeight - groundHeight / 5.4;
+          groundYth = groundY - groundHeight / 10;
+          for (let x = 0; x < this.sys.game.config.width; x += 33) {
+            this.groundGroup
+              .create(x, groundYth, "tiles", 0) // frame 0 = ground tile
+              .setScale(2)
+              .refreshBody();
+          }
+          groundY = screenHeight - groundHeight / 20;
+          groundYth = groundY - groundHeight / 14;
+          for (let x = 0; x < this.sys.game.config.width; x += 33) {
+            this.groundGroup
+              .create(x, groundYth, "tiles", 0) // frame 0 = ground tile
+              .setScale(2)
+              .refreshBody();
+          }
+          groundY = screenHeight - groundHeight / 30;
+          groundYth = groundY - groundHeight / 30;
+          for (let x = 0; x < this.sys.game.config.width; x += 33) {
+            this.groundGroup
+              .create(x, groundYth, "tiles", 0) // frame 0 = ground tile
+              .setScale(2)
+              .refreshBody();
+          }
+        }
+      }
+
+      // Game config
+      const config = {
+        type: Phaser.AUTO,
+        width: window.innerWidth,
+        height: window.innerHeight,
+        backgroundColor: "#87ceeb",
+        physics: {
+          default: "arcade",
+          arcade: {
+            gravity: { y: 0 }, // Custom gravity per object
+          },
+        },
+        scene: ResumeGame,
+      };
+
+      const game = new Phaser.Game(config);
+
+      // Resize support
+      window.addEventListener("resize", () => {
+        game.scale.resize(window.innerWidth, window.innerHeight);
+      });
+    </script>
+  </body>
+</html>
